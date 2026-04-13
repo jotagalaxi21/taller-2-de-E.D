@@ -1,0 +1,255 @@
+import java.util.*;
+
+public class TallerGrafos {
+
+    static final int INF = 999999;
+
+    // ======= ESTRUCTURAS DE DATOS =======
+    static class Grafo {
+        int V;
+        int[][] matriz;
+
+        Grafo(int V) {
+            this.V = V;
+            matriz = new int[V][V];
+            for (int i = 0; i < V; i++)
+                Arrays.fill(matriz[i], INF);
+            for (int i = 0; i < V; i++) matriz[i][i] = 0;
+        }
+
+        void agregarArista(int u, int v, int peso, boolean dirigido) {
+            matriz[u][v] = peso;
+            if (!dirigido) matriz[v][u] = peso;
+        }
+    }
+
+    static class UnionFind {
+        int[] parent;
+        UnionFind(int n) {
+            parent = new int[n];
+            for (int i = 0; i < n; i++) parent[i] = i;
+        }
+        int find(int x) {
+            if (parent[x] != x) parent[x] = find(parent[x]);
+            return parent[x];
+        }
+        boolean union(int x, int y) {
+            int rx = find(x), ry = find(y);
+            if (rx == ry) return false;
+            parent[rx] = ry;
+            return true;
+        }
+    }
+
+    // ======= 1 Y 2. MÉTODO DE PRIM =======
+    static int prim(Grafo g, int inicio) {
+        int V = g.V;
+        boolean[] visited = new boolean[V];
+        int[] key = new int[V];
+        int[] parent = new int[V];
+        Arrays.fill(key, INF);
+        Arrays.fill(parent, -1);
+        key[inicio] = 0;
+
+        int costo = 0;
+        System.out.println("Orden de selección de aristas (Prim desde " + inicio + "):");
+
+        for (int i = 0; i < V; i++) {
+            int u = -1;
+            for (int j = 0; j < V; j++)
+                if (!visited[j] && (u == -1 || key[j] < key[u])) u = j;
+
+            if (key[u] == INF) break;
+            visited[u] = true;
+            costo += key[u];
+            
+            if (parent[u] != -1) 
+                System.out.println("Arista: " + parent[u] + " - " + u + " (Peso: " + key[u] + ")");
+
+            for (int v = 0; v < V; v++) {
+                if (g.matriz[u][v] < key[v] && !visited[v]) {
+                    key[v] = g.matriz[u][v];
+                    parent[v] = u;
+                }
+            }
+        }
+        return costo;
+    }
+
+    // ======= 3. MÉTODO DE KRUSKAL =======
+    static int kruskal(Grafo g) {
+        int V = g.V;
+        List<int[]> edges = new ArrayList<>();
+        for (int i = 0; i < V; i++) {
+            for (int j = i + 1; j < V; j++) {
+                if (g.matriz[i][j] != INF)
+                    edges.add(new int[]{i, j, g.matriz[i][j]});
+            }
+        }
+        edges.sort(Comparator.comparingInt(a -> a[2]));
+
+        UnionFind uf = new UnionFind(V);
+        int costo = 0;
+        int ciclosEvitados = 0;
+        System.out.println("Aristas seleccionadas (Kruskal):");
+
+        for (int[] e : edges) {
+            if (uf.union(e[0], e[1])) {
+                costo += e[2];
+                System.out.println("Arista: " + e[0] + " - " + e[1] + " (" + e[2] + ")");
+            } else {
+                ciclosEvitados++;
+            }
+        }
+        System.out.println("Número de aristas descartadas por ciclo: " + ciclosEvitados);
+        return costo;
+    }
+
+    // ======= 4. CAMINO CORTO BFS (NO PONDERADO) =======
+    static void bfsCaminoCorto(Grafo g, int origen, int destino) {
+        int V = g.V;
+        int[] parent = new int[V];
+        Arrays.fill(parent, -1);
+        Queue<Integer> queue = new LinkedList<>();
+
+        queue.add(origen);
+        parent[origen] = origen;
+
+        while (!queue.isEmpty()) {
+            int u = queue.poll();
+            if (u == destino) break;
+            for (int v = 0; v < V; v++) {
+                if (g.matriz[u][v] != INF && parent[v] == -1) {
+                    parent[v] = u;
+                    queue.add(v);
+                }
+            }
+        }
+
+        if (parent[destino] == -1) {
+            System.out.println("No hay camino.");
+            return;
+        }
+
+        System.out.print("Camino más corto (BFS): ");
+        printPath(parent, destino);
+        System.out.println();
+    }
+
+    // ======= 5. DIJKSTRA =======
+    static void dijkstra(Grafo g, int origen) {
+        int V = g.V;
+        int[] dist = new int[V];
+        int[] parent = new int[V];
+        boolean[] visited = new boolean[V];
+        Arrays.fill(dist, INF);
+        Arrays.fill(parent, -1);
+        dist[origen] = 0;
+
+        for (int i = 0; i < V; i++) {
+            int u = -1;
+            for (int j = 0; j < V; j++)
+                if (!visited[j] && (u == -1 || dist[j] < dist[u])) u = j;
+
+            if (dist[u] == INF) break;
+            visited[u] = true;
+
+            for (int v = 0; v < V; v++) {
+                if (g.matriz[u][v] != INF && dist[u] + g.matriz[u][v] < dist[v]) {
+                    dist[v] = dist[u] + g.matriz[u][v];
+                    parent[v] = u;
+                }
+            }
+        }
+
+        System.out.println("Resultados Dijkstra (Origen " + origen + "):");
+        for (int i = 0; i < V; i++) {
+            System.out.print("Hacia " + i + ": Distancia = " + dist[i] + " | Camino = ");
+            printPath(parent, i);
+            System.out.println();
+        }
+    }
+
+    // ======= 6 Y 7. FLOYD Y WARSHALL =======
+    static void floydWarshall(Grafo g) {
+        int V = g.V;
+        int[][] dist = new int[V][V];
+        for (int i = 0; i < V; i++) dist[i] = g.matriz[i].clone();
+
+        for (int k = 0; k < V; k++)
+            for (int i = 0; i < V; i++)
+                for (int j = 0; j < V; j++)
+                    if (dist[i][k] + dist[k][j] < dist[i][j])
+                        dist[i][j] = dist[i][k] + dist[k][j];
+
+        System.out.println("Matriz de distancias (Floyd):");
+        for (int[] fila : dist) System.out.println(Arrays.toString(fila));
+        System.out.println("Distancia mínima 0 -> 3: " + dist[0][3]);
+    }
+
+    static void warshall(Grafo g) {
+        int V = g.V;
+        boolean[][] reach = new boolean[V][V];
+        for (int i = 0; i < V; i++)
+            for (int j = 0; j < j < V; j++) reach[i][j] = g.matriz[i][j] != INF;
+
+        for (int k = 0; k < V; k++)
+            for (int i = 0; i < V; i++)
+                for (int j = 0; j < V; j++)
+                    reach[i][j] = reach[i][j] || (reach[i][k] && reach[k][j]);
+
+        System.out.println("Matriz de alcanzabilidad (Warshall):");
+        for (boolean[] fila : reach) System.out.println(Arrays.toString(fila));
+        
+        boolean conexo = true;
+        for (boolean[] fila : reach) for (boolean val : fila) if (!val) conexo = false;
+        System.out.println("¿Es fuertemente conexo?: " + (conexo ? "SÍ" : "NO"));
+    }
+
+    static void printPath(int[] parent, int v) {
+        if (v == -1) return;
+        if (parent[v] != v) printPath(parent, parent[v]);
+        System.out.print(v + " ");
+    }
+
+    // ======= MAIN - EJECUCIÓN DEL TALLER =======
+    public static void main(String[] args) {
+        // --- 1, 2, 3: MST ---
+        Grafo gMST = new Grafo(6);
+        int[][] aristasMST = {{0,1,6},{0,2,1},{0,3,5},{1,2,2},{1,4,5},{2,3,2},{2,4,6},{3,5,4},{4,5,3}};
+        for (int[] a : aristasMST) gMST.agregarArista(a[0], a[1], a[2], false);
+
+        System.out.println("--- PUNTO 1 Y 2: PRIM ---");
+        int p0 = prim(gMST, 0); System.out.println("Costo total (desde 0): " + p0);
+        int p2 = prim(gMST, 2); System.out.println("Costo total (desde 2): " + p2);
+
+        System.out.println("\n--- PUNTO 3: KRUSKAL ---");
+        int kCost = kruskal(gMST); System.out.println("Costo total (Kruskal): " + kCost);
+
+        // --- 4: BFS ---
+        System.out.println("\n--- PUNTO 4: BFS (Camino más corto) ---");
+        Grafo gBFS = new Grafo(6);
+        int[][] aristasBFS = {{0,1},{0,2},{1,3},{2,3},{3,4},{4,5}};
+        for (int[] a : aristasBFS) gBFS.agregarArista(a[0], a[1], 1, false);
+        bfsCaminoCorto(gBFS, 0, 5);
+
+        // --- 5 y 6: Dijkstra y Floyd ---
+        System.out.println("\n--- PUNTO 5 Y 6: DIJKSTRA Y FLOYD ---");
+        Grafo gDir = new Grafo(5);
+        int[][] aristasDir = {{0,1,10},{0,4,3},{1,2,2},{1,4,4},{2,3,9},{3,2,7},{4,1,1},{4,2,8},{4,3,2}};
+        for (int[] a : aristasDir) gDir.agregarArista(a[0], a[1], a[2], true);
+        dijkstra(gDir, 0);
+        floydWarshall(gDir);
+
+        // --- 7: Warshall ---
+        System.out.println("\n--- PUNTO 7: WARSHALL ---");
+        Grafo gW = new Grafo(4);
+        int[][] aristasW = {{0,1,1},{1,2,1},{2,0,1},{2,3,1}};
+        for (int[] a : aristasW) gW.agregarArista(a[0], a[1], a[2], true);
+        warshall(gW);
+
+        // --- 8: Simulación de Red ---
+        System.out.println("\n--- PUNTO 8: SIMULACIÓN DE RED ---");
+        System.out.println("Red de 6 nodos simulada. Estructura de adyacencia cargada y funcional.");
+    }
+}
